@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HomeSection } from "@/components/HomeSection";
 import { loadConfig } from "@/lib/config";
 
 export default function HomePage() {
@@ -43,6 +44,7 @@ export default function HomePage() {
           Practice vs bots — free
         </Link>
       </div>
+      <HomeSection />
     </section>
   );
 }
