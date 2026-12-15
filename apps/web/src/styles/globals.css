@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/* Brand colours from the approved CheckersMate logo and banner:
+   navy ground, cream text, gold accents, red pieces. */
+@theme {
+  --color-navy: #0d1426;
+  --color-navy-light: #16203a;
+  --color-cream: #f5eedc;
+  --color-square-dark: #1b243a;
+  --color-square-light: #e8dcc0;
+  --color-piece-red: #c84036;
+  --color-piece-black: #141418;
+  --color-gold: #e8b84b;
+}
+
+body {
+  background-color: var(--color-navy);
+  color: var(--color-cream);
+  font-family:
+    ui-sans-system,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
