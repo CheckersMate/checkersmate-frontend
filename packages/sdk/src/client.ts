@@ -25,6 +25,7 @@ import {
 } from "./errors";
 import { MAX_RATING_GAP, matchStakeCap, ratingGap, stakeCap } from "./ratings";
 import { formatUsdc } from "./usdc";
+import { RulesError, applyMove } from "./rules";
 import {
   isMatchStatus,
   isVariant,
@@ -533,6 +534,21 @@ export class CheckersMateClient {
     }
     if (player !== match.turn) {
       throw new ValidationError(messageForContractError("NotYourTurn"));
+    }
+    // Reject an illegal move in the UI without spending a fee; the
+    // contract remains the final authority.
+    try {
+      applyMove(
+        match.board,
+        match.variant,
+        player === match.playerLight ? "light" : "dark",
+        path,
+      );
+    } catch (cause) {
+      if (cause instanceof RulesError) {
+        throw new ValidationError(cause.message);
+      }
+      throw cause;
     }
     const result = await this.write(
       player,

@@ -44,7 +44,19 @@ function matchScVal(over: MatchOverrides = {}): xdr.ScVal {
   const offeredBy =
     over.drawOfferedBy === undefined ? null : over.drawOfferedBy;
   return xdr.ScVal.scvMap([
-    entry("board", xdr.ScVal.scvBytes(Buffer.from(new Uint8Array(64)))),
+    entry(
+      "board",
+      xdr.ScVal.scvBytes(
+        Buffer.from(
+          (() => {
+            const board = new Uint8Array(64);
+            board[40] = 1; // light man, row 5 col 0
+            board[7] = 3; // dark man far away, no capture available
+            return board;
+          })(),
+        ),
+      ),
+    ),
     entry(
       "draw_offered_at_move",
       nativeToScVal(over.drawOfferedAtMove ?? 0, { type: "u32" }),
