@@ -6,3 +6,4 @@ export * from "./errors";
 export * from "./usdc";
 export * from "./ratings";
 export * from "./client";
+export * from "./events";
