@@ -8,14 +8,14 @@ export interface BoardProps {
   board: Uint8Array | number[];
   variant: Variant;
   /** Which side sits at the bottom. The board flips for dark. */
-  orientation?: Side;
-  lastMove?: number[];
-  selected?: number | null;
+  orientation?: Side | undefined;
+  lastMove?: number[] | undefined;
+  selected?: number | null | undefined;
   /** Squares the player may click next; others are unclickable. */
-  legalDestinations?: number[];
+  legalDestinations?: number[] | undefined;
   /** Squares already chosen in a multi-jump path. */
-  pathSquares?: number[];
-  onSquareClick?: (square: number) => void;
+  pathSquares?: number[] | undefined;
+  onSquareClick?: ((square: number) => void) | undefined;
 }
 
 export function Board({
