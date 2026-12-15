@@ -40,3 +40,14 @@ jobs:
       # Testnet e2e with funded accounts starts after the contract
       # is deployed; it never runs against mainnet.
       - run: pnpm --filter @checkersmate/web test:e2e
+      # Traces and screenshots make an e2e failure diagnosable
+      # without rerunning CI blind.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-results
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
