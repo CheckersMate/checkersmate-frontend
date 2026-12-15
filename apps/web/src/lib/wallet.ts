@@ -183,7 +183,9 @@ interface HorizonBalance {
 export async function fetchUsdcBalanceStroops(
   address: string,
   networkPassphrase: string,
-  fetchFn: typeof fetch = fetch,
+  // Arrow wrapper, not bare fetch: browsers reject fetch calls
+  // whose receiver is not the window ("Illegal invocation").
+  fetchFn: typeof fetch = (input, init) => fetch(input, init),
 ): Promise<bigint | null> {
   const horizon = HORIZON_URL[networkPassphrase];
   const issuer = USDC_ISSUER[networkPassphrase];

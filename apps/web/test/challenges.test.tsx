@@ -159,6 +159,36 @@ describe("BackendClient", () => {
       BackendNotConfiguredError,
     );
   });
+
+  it("default fetch runs without the client as receiver", async () => {
+    // Browsers throw "Illegal invocation" when fetch is called
+    // with a receiver that is not the window. The client stores
+    // its fetch function and calls it as this.fetchFn(...), so
+    // the default must wrap the global fetch rather than store
+    // it bare — otherwise every backend call fails in a real
+    // browser (the challenges list and bot page e2e failures).
+    const browserFetch = function (this: unknown) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError(
+          "Failed to execute 'fetch' on 'Window': Illegal invocation",
+        );
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ challenges: [challenge()] }),
+      });
+    };
+    vi.stubGlobal("fetch", browserFetch);
+    try {
+      const list = await new BackendClient(
+        "https://api.example.test",
+      ).openChallenges();
+      expect(list).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("ChallengesList", () => {

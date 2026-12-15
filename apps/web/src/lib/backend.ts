@@ -121,7 +121,16 @@ export class BackendClient {
   private readonly baseUrl: string | null;
   private readonly fetchFn: typeof fetch;
 
-  constructor(baseUrl: string | null, fetchFn: typeof fetch = fetch) {
+  // The default wraps the global fetch in an arrow: browsers
+  // throw "Illegal invocation" when fetch runs with a receiver
+  // that is not the window, and request() calls this.fetchFn(...)
+  // with the client as receiver. Storing bare `fetch` here made
+  // every backend call fail in a real browser while unit tests
+  // with an injected mock stayed green.
+  constructor(
+    baseUrl: string | null,
+    fetchFn: typeof fetch = (input, init) => fetch(input, init),
+  ) {
     this.baseUrl = baseUrl?.replace(/\/$/, "") ?? null;
     this.fetchFn = fetchFn;
   }
