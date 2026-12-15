@@ -16,8 +16,8 @@ export interface PlayableBoardProps {
   /** Side to move; input is enabled only when it is the player's. */
   side: Side;
   enabled: boolean;
-  orientation?: Side;
-  lastMove?: number[];
+  orientation?: Side | undefined;
+  lastMove?: number[] | undefined;
   onMove: (path: number[]) => void;
 }
 
