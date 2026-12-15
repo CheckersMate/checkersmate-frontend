@@ -7,7 +7,7 @@ import {
   type Side,
   type Variant,
 } from "@checkersmate/sdk";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Board } from "./Board";
 
 export interface PlayableBoardProps {
@@ -38,9 +38,22 @@ export function PlayableBoard({
 }: PlayableBoardProps) {
   const [path, setPath] = useState<number[]>([]);
 
-  // A new board (opponent moved, or our move landed) clears any
-  // half-built path.
+  // A changed board (opponent moved, or our move landed) clears
+  // any half-built path. Compare contents, not identity: the
+  // match page polls get_match every 5 seconds and hands down a
+  // fresh Uint8Array each time, and clearing the selection on
+  // every poll would eat clicks mid-move.
+  const previousBoard = useRef<Uint8Array | null>(null);
   useEffect(() => {
+    const previous = previousBoard.current;
+    previousBoard.current = new Uint8Array(board);
+    if (
+      previous !== null &&
+      previous.length === board.length &&
+      previous.every((piece, square) => piece === board[square])
+    ) {
+      return;
+    }
     setPath([]);
   }, [board]);
 

@@ -96,6 +96,40 @@ describe("PlayableBoard move input", () => {
     expect(onMove).toHaveBeenCalledWith([42, 33]);
   });
 
+  it("keeps the selection when a poll returns the same board", async () => {
+    const user = userEvent.setup();
+    const board = board8([
+      [5, 2, 1],
+      [0, 7, 3],
+    ]);
+    const onMove = vi.fn();
+    const { rerender } = render(
+      <PlayableBoard
+        board={board}
+        variant="English"
+        side="light"
+        enabled
+        onMove={onMove}
+      />,
+    );
+    await user.click(screen.getByLabelText(/^square 42,/));
+    // The match page polls and passes a fresh array with the
+    // same contents; the half-built move must survive it.
+    rerender(
+      <PlayableBoard
+        board={new Uint8Array(board)}
+        variant="English"
+        side="light"
+        enabled
+        onMove={onMove}
+      />,
+    );
+    await user.click(
+      screen.getByLabelText(/^square 33,.*legal destination/),
+    );
+    expect(onMove).toHaveBeenCalledWith([42, 33]);
+  });
+
   it("disabled board takes no input", async () => {
     const user = userEvent.setup();
     const board = initialBoard("English");
