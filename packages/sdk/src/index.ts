@@ -1,4 +1,5 @@
 // Public exports of the CheckersMate SDK. The SDK is the only code
 // that talks to the CheckersGame contract; it has no React imports
 // and no browser-only imports.
-export {};
+export * from "./types";
+export * from "./errors";
