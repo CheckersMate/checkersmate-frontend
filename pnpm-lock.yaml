@@ -42,6 +42,9 @@ importers:
       '@playwright/test':
         specifier: 1.66.0
         version: 1.66.0
+      '@stellar/stellar-sdk':
+        specifier: 17.4.0
+        version: 17.4.0
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
