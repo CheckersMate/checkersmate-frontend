@@ -1,0 +1,23 @@
+{
+  "name": "checkersmate-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @checkersmate/web dev",
+    "build": "pnpm --filter @checkersmate/web build",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "lint": "eslint . --max-warnings 0",
+    "test": "pnpm -r --if-present run test",
+    "test:e2e": "pnpm --filter @checkersmate/web test:e2e"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-eslint": "8.76.0"
+  }
+}
