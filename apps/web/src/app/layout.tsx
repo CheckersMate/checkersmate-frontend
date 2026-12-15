@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { WalletButton } from "@/components/WalletButton";
+import { WalletProvider } from "@/components/WalletProvider";
 import { loadConfig } from "@/lib/config";
 import "../styles/globals.css";
 
@@ -15,6 +17,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
+        <WalletProvider>
         <header className="border-b border-cream/15">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
             <Link href="/" className="text-lg font-bold tracking-tight">
@@ -37,8 +40,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 History
               </Link>
             </nav>
-            <span className="ml-auto rounded-full border border-gold/50 px-2 py-0.5 text-xs text-gold">
-              {config.networkLabel}
+            <span className="ml-auto flex items-center gap-3">
+              <span className="rounded-full border border-gold/50 px-2 py-0.5 text-xs text-gold">
+                {config.networkLabel}
+              </span>
+              <WalletButton />
             </span>
           </div>
         </header>
@@ -48,6 +54,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           CheckersGame contract on Stellar. Bot games are free and
           unrated.
         </footer>
+        </WalletProvider>
       </body>
     </html>
   );
