@@ -5,3 +5,4 @@ export * from "./types";
 export * from "./errors";
 export * from "./usdc";
 export * from "./ratings";
+export * from "./client";
