@@ -32,21 +32,66 @@ GitHub Issues in this repo.
 
 ## Architecture
 
-Next.js 16.5.0, React 19.3.1, TypeScript 7.0.2, Tailwind 4.3.5,
-@stellar/stellar-sdk 17.4.0, @stellar/freighter-api 6.0.1. The typed
-contract client lives in `packages/sdk`; UI code never calls the
-contract directly. Contract writes go to the Stellar RPC directly;
-reads and history go through the backend API.
+pnpm workspace, two packages:
+
+- `packages/sdk` (`@checkersmate/sdk`) — typed contract client:
+  contract types and error mapping, USDC and rating helpers, read and
+  write clients over Soroban RPC, contract-event subscription, and a
+  client-side rules module mirroring the contract for all 8 variants.
+  No React or browser imports. The SDK never signs; the caller signs
+  the unsigned XDR it returns a callback for.
+- `apps/web` (`@checkersmate/web`) — Next.js app: Freighter connect,
+  variant picker and challenge creation, open challenges, the board,
+  match page, history, profile, leaderboard, and bot practice.
+
+Contract writes go to the Stellar RPC directly; indexed reads
+(challenges, history, leaderboard) and bot games go through the
+backend API. The match page reads the contract as the source of
+truth and polls plus subscribes to contract events.
+
+Versions: Next.js 16.5.0, React 19.3.1, TypeScript 7.0.2,
+Tailwind CSS 4.3.5, @stellar/stellar-sdk 17.4.0,
+@stellar/freighter-api 6.0.1, Node v24.22.1, pnpm 10.28.0.
+Test tooling: Vitest 5.1.2, Playwright 1.66.0, ESLint 10.17.0.
+The root `typescript` package is `@typescript/typescript6` 6.0.2 for
+ESLint tooling only (typescript-eslint does not support TypeScript
+7's API yet); both packages typecheck with TypeScript 7.0.2.
 
 ## Quick start
 
 ```sh
-npm install
-npm run dev
+pnpm install
+cp apps/web/.env.example apps/web/.env.local
+pnpm dev
 ```
 
-Copy `.env.local.example` to `.env.local` and set the contract address
-and network after the testnet deploy. Node v24.22.1 or later.
+## Configuration
+
+All configuration is environment variables; see
+`apps/web/.env.example`. Empty values are honest states, not errors:
+
+| Variable | Meaning |
+| --- | --- |
+| `NEXT_PUBLIC_STELLAR_NETWORK` | `testnet` (default) or `mainnet` |
+| `NEXT_PUBLIC_CONTRACT_ID` | Deployed contract ID. Empty until deployment; contract actions stay disabled and the UI says so |
+| `NEXT_PUBLIC_MIN_STAKE_USDC` / `NEXT_PUBLIC_MAX_STAKE_USDC` | Stake bounds matching the deployed contract (1 and 10) |
+| `NEXT_PUBLIC_STELLAR_RPC_URL` | Soroban RPC endpoint. Testnet defaults to `https://soroban-testnet.stellar.org`; mainnet has no public SDF RPC, so this must be set there |
+| `NEXT_PUBLIC_BACKEND_API_URL` | Backend API base URL. Empty shows honest empty states for indexed data and bot games |
+
+## Scripts
+
+```sh
+pnpm typecheck   # both packages, strict TypeScript
+pnpm lint        # ESLint, zero warnings
+pnpm test        # SDK and app unit/component tests (Vitest)
+pnpm build       # Next.js production build
+pnpm --filter @checkersmate/web test:e2e
+```
+
+The Playwright suite runs against a local production build with
+mocked Freighter, Soroban RPC, Horizon, and backend. Testnet e2e
+with funded accounts starts after the contract is deployed; it
+never runs against mainnet.
 
 ## Contributing
 
