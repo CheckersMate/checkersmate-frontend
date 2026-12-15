@@ -30,7 +30,11 @@ export function WalletButton() {
         <span className="font-mono" title={wallet.address}>
           {shortAddress(wallet.address)}
         </span>
-        {summary ? <span className="text-cream/70">{summary}</span> : null}
+        {summary ? (
+          <span className="text-cream/70" data-testid="wallet-summary">
+            {summary}
+          </span>
+        ) : null}
         {wallet.message ? (
           <span className="text-gold" role="alert">
             {wallet.message}

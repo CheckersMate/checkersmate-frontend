@@ -9,6 +9,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -73,6 +74,13 @@ export function WalletProvider({
   const [rating, setRating] = useState<number | null>(null);
   const walletRef = useRef(wallet);
   walletRef.current = wallet;
+
+  // Effects only run after hydration, so this stamp tells tests
+  // (and anything else watching) that clicks will land on live
+  // handlers rather than server-rendered markup.
+  useEffect(() => {
+    document.documentElement.dataset.hydrated = "true";
+  }, []);
 
   const connect = useCallback(async () => {
     setWallet((prev) => ({ ...prev, status: "connecting", message: null }));

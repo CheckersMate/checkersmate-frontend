@@ -12,6 +12,29 @@ import {
 import type { Page, Route } from "@playwright/test";
 
 export const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
+
+// The app runs on http://127.0.0.1:3100 and every mocked API is
+// cross-origin, so the browser sends CORS preflights for the
+// JSON POSTs and rejects fulfilled responses without an
+// Access-Control-Allow-Origin header. Answer preflights and put
+// CORS headers on every mocked response, like the real APIs do.
+const CORS_HEADERS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "content-type",
+};
+
+async function fulfillJson(route: Route, body: unknown): Promise<void> {
+  if (route.request().method() === "OPTIONS") {
+    await route.fulfill({ status: 204, headers: CORS_HEADERS });
+    return;
+  }
+  await route.fulfill({
+    contentType: "application/json",
+    headers: CORS_HEADERS,
+    body: JSON.stringify(body),
+  });
+}
 export const LIGHT = Keypair.random();
 export const DARK = Keypair.random();
 
@@ -248,17 +271,20 @@ export interface MockRpc {
 export async function mockRpc(page: Page): Promise<MockRpc> {
   const mock: MockRpc = { state: defaultMatch(), writeMethods: [] };
   let lastEnvelope = "";
-  await page.route("https://soroban-testnet.stellar.org/**", async (route: Route) => {
+  await page.route(
+    /^https:\/\/soroban-testnet\.stellar\.org(\/.*)?$/,
+    async (route: Route) => {
+    if (route.request().method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: CORS_HEADERS });
+      return;
+    }
     const body = route.request().postDataJSON() as {
       id: number;
       method: string;
       params: Record<string, unknown>;
     };
     const reply = (result: unknown) =>
-      route.fulfill({
-        contentType: "application/json",
-        body: JSON.stringify({ jsonrpc: "2.0", id: body.id, result }),
-      });
+      fulfillJson(route, { jsonrpc: "2.0", id: body.id, result });
     switch (body.method) {
       case "getLedgerEntries": {
         return reply({
@@ -375,27 +401,25 @@ export async function mockRpc(page: Page): Promise<MockRpc> {
       default:
         return reply({});
     }
-  });
+    },
+  );
   return mock;
 }
 
 export async function mockHorizon(page: Page): Promise<void> {
   await page.route(
-    "https://horizon-testnet.stellar.org/**",
+    /^https:\/\/horizon-testnet\.stellar\.org(\/.*)?$/,
     async (route: Route) => {
-      await route.fulfill({
-        contentType: "application/json",
-        body: JSON.stringify({
-          balances: [
-            {
-              asset_type: "credit_alphanum4",
-              asset_code: "USDC",
-              asset_issuer:
-                "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
-              balance: "50.0000000",
-            },
-          ],
-        }),
+      await fulfillJson(route, {
+        balances: [
+          {
+            asset_type: "credit_alphanum4",
+            asset_code: "USDC",
+            asset_issuer:
+              "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+            balance: "50.0000000",
+          },
+        ],
       });
     },
   );
@@ -403,15 +427,11 @@ export async function mockHorizon(page: Page): Promise<void> {
 
 export async function mockBackend(page: Page): Promise<void> {
   await page.route(
-    "https://api.checkersmate.test/**",
+    /^https:\/\/api\.checkersmate\.test(\/.*)?$/,
     async (route: Route) => {
       const url = new URL(route.request().url());
       const method = route.request().method();
-      const json = (body: unknown) =>
-        route.fulfill({
-          contentType: "application/json",
-          body: JSON.stringify(body),
-        });
+      const json = (body: unknown) => fulfillJson(route, body);
       if (url.pathname === "/health") {
         return json({ latestLedger: 1000, lag: 0, gap: null });
       }
