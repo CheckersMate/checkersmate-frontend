@@ -13,6 +13,7 @@ import {
   TransactionBuilder,
   nativeToScVal,
   rpc,
+  StrKey,
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
@@ -737,3 +738,8 @@ export function decodeStats(value: unknown): PlayerStats {
   };
 }
 
+
+/** True for a well-formed Stellar account address (G...). */
+export function isValidStellarAddress(address: string): boolean {
+  return StrKey.isValidEd25519PublicKey(address);
+}
