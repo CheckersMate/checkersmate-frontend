@@ -61,19 +61,25 @@ ESLint tooling only (typescript-eslint does not support TypeScript
 
 ```sh
 pnpm install
-cp apps/web/.env.example apps/web/.env.local
+cp .env.example apps/web/.env.local
 pnpm dev
 ```
 
 ## Configuration
 
-All configuration is environment variables; see
-`apps/web/.env.example`. Empty values are honest states, not errors:
+All configuration is environment variables; see `.env.example`,
+which records the live testnet deployment. Empty values are honest
+states, not errors:
+
+Testnet contract (deployed 2026-12-17):
+[`CBQRX6MMPKQSMIPJA27UO7D2CFYBXKMTD2J7XF6O2SUKSJAJ6RBL2RPR`](https://stellar.expert/explorer/testnet/contract/CBQRX6MMPKQSMIPJA27UO7D2CFYBXKMTD2J7XF6O2SUKSJAJ6RBL2RPR) — stakes 1–10 USDC, K-factor 32, admin
+`GCAI7AQFPU5BGS7RCYYE7OS7SEI3PGS4HUNVN2J2X2LXXAVZRWHEYLR6`. The frontend and backend are not hosted yet; run them
+locally with the values in `.env.example`.
 
 | Variable | Meaning |
 | --- | --- |
 | `NEXT_PUBLIC_STELLAR_NETWORK` | `testnet` (default) or `mainnet` |
-| `NEXT_PUBLIC_CONTRACT_ID` | Deployed contract ID. Empty until deployment; contract actions stay disabled and the UI says so |
+| `NEXT_PUBLIC_CONTRACT_ID` | Deployed contract ID (testnet value in `.env.example`). Empty disables contract actions and the UI says so |
 | `NEXT_PUBLIC_MIN_STAKE_USDC` / `NEXT_PUBLIC_MAX_STAKE_USDC` | Stake bounds matching the deployed contract (1 and 10) |
 | `NEXT_PUBLIC_STELLAR_RPC_URL` | Soroban RPC endpoint. Testnet defaults to `https://soroban-testnet.stellar.org`; mainnet has no public SDF RPC, so this must be set there |
 | `NEXT_PUBLIC_BACKEND_API_URL` | Backend API base URL. Empty shows honest empty states for indexed data and bot games |
@@ -89,9 +95,9 @@ pnpm --filter @checkersmate/web test:e2e
 ```
 
 The Playwright suite runs against a local production build with
-mocked Freighter, Soroban RPC, Horizon, and backend. Testnet e2e
-with funded accounts starts after the contract is deployed; it
-never runs against mainnet.
+mocked Freighter, Soroban RPC, Horizon, and backend. The contract
+is deployed on testnet; funded-account testnet e2e is still to come
+and never runs against mainnet.
 
 ## Contributing
 
