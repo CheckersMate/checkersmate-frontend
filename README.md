@@ -95,9 +95,20 @@ pnpm --filter @checkersmate/web test:e2e
 ```
 
 The Playwright suite runs against a local production build with
-mocked Freighter, Soroban RPC, Horizon, and backend. The contract
-is deployed on testnet; funded-account testnet e2e is still to come
-and never runs against mainnet.
+mocked Freighter, Soroban RPC, Horizon, and backend.
+
+A gated testnet e2e plays a full staked match through the SDK
+against the deployed testnet contract. It is skipped unless
+explicitly enabled, generates and funds its own throwaway players
+(friendbot + DEX testnet USDC, no secrets needed), and never runs
+against mainnet:
+
+```sh
+TESTNET_E2E=1 pnpm --filter @checkersmate/sdk exec vitest run test/testnet-e2e.test.ts
+```
+
+Optional overrides: `TESTNET_E2E_CONTRACT_ID`,
+`TESTNET_E2E_RPC_URL`, `TESTNET_E2E_HORIZON_URL`.
 
 ## Contributing
 
