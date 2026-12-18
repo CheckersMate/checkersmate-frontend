@@ -10,8 +10,10 @@ import { shortAddress } from "@/lib/variants";
 export default function LeaderboardPage() {
   const { config } = useWallet();
   const backend = useMemo(
-    () => new BackendClient(config.backendApiUrl),
-    [config.backendApiUrl],
+    () => new BackendClient(config.backendApiUrl, undefined, {
+        wakeUrl: config.backendWakeUrl,
+      }),
+    [config.backendApiUrl, config.backendWakeUrl],
   );
   const [players, setPlayers] = useState<LeaderboardEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);

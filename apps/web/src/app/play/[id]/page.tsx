@@ -27,8 +27,10 @@ export default function PlayPage({
   const { id } = use(params);
   const { config, wallet, client, sign } = useWallet();
   const backend = useMemo(
-    () => new BackendClient(config.backendApiUrl),
-    [config.backendApiUrl],
+    () => new BackendClient(config.backendApiUrl, undefined, {
+        wakeUrl: config.backendWakeUrl,
+      }),
+    [config.backendApiUrl, config.backendWakeUrl],
   );
   const [match, setMatch] = useState<Match | null>(null);
   const [detail, setDetail] = useState<MatchDetail | null>(null);

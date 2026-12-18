@@ -9,8 +9,10 @@ import { BackendClient, type HistoryEntry } from "@/lib/backend";
 export default function HistoryPage() {
   const { config, wallet, rating } = useWallet();
   const backend = useMemo(
-    () => new BackendClient(config.backendApiUrl),
-    [config.backendApiUrl],
+    () => new BackendClient(config.backendApiUrl, undefined, {
+        wakeUrl: config.backendWakeUrl,
+      }),
+    [config.backendApiUrl, config.backendWakeUrl],
   );
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -23,6 +23,9 @@ export interface AppConfig {
   minStake: bigint | null;
   maxStake: bigint | null;
   backendApiUrl: string | null;
+  /** Optional wake-endpoint override; derived from the backend
+   *  host when unset (see lib/backend.ts). */
+  backendWakeUrl: string | null;
   usdcContractId: string;
   /** Why contract actions are disabled, or null when they work. */
   contractDisabledReason: string | null;
@@ -56,6 +59,7 @@ export function loadConfig(
     NEXT_PUBLIC_MAX_STAKE_USDC: process.env.NEXT_PUBLIC_MAX_STAKE_USDC,
     NEXT_PUBLIC_STELLAR_RPC_URL: process.env.NEXT_PUBLIC_STELLAR_RPC_URL,
     NEXT_PUBLIC_BACKEND_API_URL: process.env.NEXT_PUBLIC_BACKEND_API_URL,
+    NEXT_PUBLIC_BACKEND_WAKE_URL: process.env.NEXT_PUBLIC_BACKEND_WAKE_URL,
   },
 ): AppConfig {
   const network: NetworkName =
@@ -89,6 +93,7 @@ export function loadConfig(
     minStake: stakeValue(env.NEXT_PUBLIC_MIN_STAKE_USDC),
     maxStake: stakeValue(env.NEXT_PUBLIC_MAX_STAKE_USDC),
     backendApiUrl: envValue(env.NEXT_PUBLIC_BACKEND_API_URL),
+    backendWakeUrl: envValue(env.NEXT_PUBLIC_BACKEND_WAKE_URL),
     usdcContractId: USDC_CONTRACT[network],
     contractDisabledReason,
   };

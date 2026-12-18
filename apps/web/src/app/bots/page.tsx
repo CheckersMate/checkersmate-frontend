@@ -8,8 +8,10 @@ import { BackendClient } from "@/lib/backend";
 export default function BotsPage() {
   const { config } = useWallet();
   const backend = useMemo(
-    () => new BackendClient(config.backendApiUrl),
-    [config.backendApiUrl],
+    () => new BackendClient(config.backendApiUrl, undefined, {
+        wakeUrl: config.backendWakeUrl,
+      }),
+    [config.backendApiUrl, config.backendWakeUrl],
   );
   return (
     <section className="space-y-5">

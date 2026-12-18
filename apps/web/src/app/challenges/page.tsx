@@ -10,8 +10,10 @@ export default function ChallengesPage() {
   const router = useRouter();
   const { config, wallet, rating, client, sign } = useWallet();
   const backend = useMemo(
-    () => new BackendClient(config.backendApiUrl),
-    [config.backendApiUrl],
+    () => new BackendClient(config.backendApiUrl, undefined, {
+        wakeUrl: config.backendWakeUrl,
+      }),
+    [config.backendApiUrl, config.backendWakeUrl],
   );
 
   async function onAccept(challenge: OpenChallenge) {

@@ -117,9 +117,68 @@ export interface OpenChallengesQuery {
   sort?: "newest" | "stake" | "creator_rating";
 }
 
+export interface BackendClientOptions {
+  /**
+   * Wake endpoint for a sleeping free-tier backend. Undefined
+   * derives it from the backend host (SnapDeploy containers
+   * only); null disables wake-and-retry entirely.
+   */
+  wakeUrl?: string | null;
+  /** Total time to wait for the backend to wake. Default 120s. */
+  wakeTimeoutMs?: number;
+  /** First health-poll delay; doubles up to 10s. Default 2s. */
+  wakePollMs?: number;
+  /** Injectable delay, for tests. */
+  sleepFn?: (ms: number) => Promise<void>;
+}
+
+/**
+ * The backend runs on a free tier that sleeps after ~15 minutes
+ * idle. A sleeping SnapDeploy container answers API fetches with
+ * a 503 "Container is Sleeping" HTML page, and the fetch itself
+ * does not wake it — only a POST to SnapDeploy's wake endpoint
+ * does (the sleeping page's own script does exactly that).
+ * Derive that endpoint from the container host:
+ *   checkersmate-backend-2604d.containers.snapdeploy.app
+ *     -> https://snapdeploy.dev/api/public/wake/checkersmate-backend-2604d
+ * Any other host (local dev, a future paid host) returns null
+ * and requests behave exactly as before. NEXT_PUBLIC_BACKEND_WAKE_URL
+ * overrides the derivation when set.
+ */
+export function deriveWakeUrl(baseUrl: string | null): string | null {
+  if (baseUrl === null) return null;
+  let host: string;
+  try {
+    host = new URL(baseUrl).hostname;
+  } catch {
+    return null;
+  }
+  const match = /^([a-z0-9-]+)\.containers\.snapdeploy\.app$/i.exec(host);
+  return match
+    ? `https://snapdeploy.dev/api/public/wake/${match[1]}`
+    : null;
+}
+
+// One in-flight wake per endpoint, shared across client
+// instances: pages each build their own BackendClient, and a
+// page load fires several requests at once — they must not each
+// POST the wake endpoint and poll health separately.
+const wakesInFlight = new Map<string, Promise<void>>();
+
 export class BackendClient {
   private readonly baseUrl: string | null;
   private readonly fetchFn: typeof fetch;
+  private readonly wakeUrl: string | null;
+  private readonly wakeTimeoutMs: number;
+  private readonly wakePollMs: number;
+  private readonly sleepFn: (ms: number) => Promise<void>;
+
+  /**
+   * Called with true while a wake is in progress and false when
+   * it settles, so the UI can say "waking up" instead of looking
+   * hung. Assignable after construction; one listener per client.
+   */
+  onWakingChange: ((waking: boolean) => void) | null = null;
 
   // The default wraps the global fetch in an arrow: browsers
   // throw "Illegal invocation" when fetch runs with a receiver
@@ -130,20 +189,29 @@ export class BackendClient {
   constructor(
     baseUrl: string | null,
     fetchFn: typeof fetch = (input, init) => fetch(input, init),
+    options: BackendClientOptions = {},
   ) {
     this.baseUrl = baseUrl?.replace(/\/$/, "") ?? null;
     this.fetchFn = fetchFn;
+    this.wakeUrl =
+      options.wakeUrl === undefined
+        ? deriveWakeUrl(this.baseUrl)
+        : options.wakeUrl;
+    this.wakeTimeoutMs = options.wakeTimeoutMs ?? 120_000;
+    this.wakePollMs = options.wakePollMs ?? 2_000;
+    this.sleepFn =
+      options.sleepFn ??
+      ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
   get isConfigured(): boolean {
     return this.baseUrl !== null;
   }
 
-  private async request<T>(
+  private async attempt<T>(
     path: string,
     init?: { method?: string; body?: unknown },
-  ): Promise<T> {
-    if (this.baseUrl === null) throw new BackendNotConfiguredError();
+  ): Promise<{ response: Response; body: (T & { error?: string; message?: string }) | null }> {
     let response: Response;
     try {
       const requestInit: RequestInit = {
@@ -163,6 +231,75 @@ export class BackendClient {
     const body = (await response.json().catch(() => null)) as
       | (T & { error?: string; message?: string })
       | null;
+    return { response, body };
+  }
+
+  /**
+   * POST the wake endpoint once, then poll /health until the
+   * backend answers or the timeout runs out. Concurrent callers
+   * share the same in-flight wake.
+   */
+  private wake(): Promise<void> {
+    const wakeUrl = this.wakeUrl;
+    if (wakeUrl === null || this.baseUrl === null) {
+      return Promise.resolve();
+    }
+    const existing = wakesInFlight.get(wakeUrl);
+    if (existing) return existing;
+    const baseUrl = this.baseUrl;
+    const waking = (async () => {
+      // A failed wake POST is not fatal by itself: health
+      // polling is the source of truth for "awake".
+      await this.fetchFn(wakeUrl, { method: "POST" }).catch(() => null);
+      const deadline = Date.now() + this.wakeTimeoutMs;
+      let delay = this.wakePollMs;
+      for (;;) {
+        const healthy = await this.fetchFn(`${baseUrl}/health`, {
+          method: "GET",
+        })
+          .then((response) => response.ok)
+          .catch(() => false);
+        if (healthy) return;
+        if (Date.now() + delay > deadline) {
+          throw new BackendError(
+            "backend_waking_timeout",
+            "The CheckersMate backend is still waking up — give it a moment and try again.",
+          );
+        }
+        await this.sleepFn(delay);
+        delay = Math.min(delay * 2, 10_000);
+      }
+    })();
+    wakesInFlight.set(wakeUrl, waking);
+    const clear = () => {
+      if (wakesInFlight.get(wakeUrl) === waking) {
+        wakesInFlight.delete(wakeUrl);
+      }
+    };
+    waking.then(clear, clear);
+    return waking;
+  }
+
+  private async request<T>(
+    path: string,
+    init?: { method?: string; body?: unknown },
+  ): Promise<T> {
+    if (this.baseUrl === null) throw new BackendNotConfiguredError();
+    let { response, body } = await this.attempt<T>(path, init);
+    // 503 with no JSON body is the sleeping container, not the
+    // API. Wake it and retry the original request once — safe
+    // even for POSTs, because a sleeping container never saw
+    // the first attempt. A 503 from the API itself carries a
+    // JSON error body and is not retried.
+    if (response.status === 503 && body === null && this.wakeUrl !== null) {
+      this.onWakingChange?.(true);
+      try {
+        await this.wake();
+      } finally {
+        this.onWakingChange?.(false);
+      }
+      ({ response, body } = await this.attempt<T>(path, init));
+    }
     if (!response.ok) {
       throw new BackendError(
         body?.error ?? "backend_error",

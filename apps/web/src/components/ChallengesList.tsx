@@ -39,6 +39,14 @@ export function ChallengesList({
   const [sort, setSort] = useState<Sort>("newest");
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [acceptError, setAcceptError] = useState<string | null>(null);
+  const [waking, setWaking] = useState(false);
+
+  useEffect(() => {
+    backend.onWakingChange = setWaking;
+    return () => {
+      backend.onWakingChange = null;
+    };
+  }, [backend]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -160,7 +168,11 @@ export function ChallengesList({
           {error}
         </p>
       ) : challenges === null ? (
-        <p className="text-cream/70">Loading open challenges…</p>
+        <p className="text-cream/70">
+          {waking
+            ? "Waking the backend up — it sleeps when idle, so this can take a minute…"
+            : "Loading open challenges…"}
+        </p>
       ) : challenges.length === 0 ? (
         <p className="text-cream/80">
           No open challenges{variant ? ` in ${variant}` : ""} — create one

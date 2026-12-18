@@ -19,8 +19,10 @@ export default function ProfilePage({
   const { address } = use(params);
   const { config, client } = useWallet();
   const backend = useMemo(
-    () => new BackendClient(config.backendApiUrl),
-    [config.backendApiUrl],
+    () => new BackendClient(config.backendApiUrl, undefined, {
+        wakeUrl: config.backendWakeUrl,
+      }),
+    [config.backendApiUrl, config.backendWakeUrl],
   );
   const [indexed, setIndexed] = useState<PlayerProfile | null>(null);
   const [contractStats, setContractStats] = useState<PlayerStats | null>(
