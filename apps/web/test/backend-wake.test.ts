@@ -260,6 +260,54 @@ describe("wake-and-retry", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
+  // Regression 2026-12-18: every call site passes
+  // wakeUrl: config.backendWakeUrl, which is null when
+  // NEXT_PUBLIC_BACKEND_WAKE_URL is unset. Null must derive
+  // the wake endpoint, not disable waking — treating it as
+  // "disabled" left the live site erroring on a sleeping
+  // backend despite the wake code being deployed.
+  it("derives the wake endpoint when wakeUrl is null, as call sites pass it", async () => {
+    const calls: string[] = [];
+    let awake = false;
+    const fetchFn = vi.fn((input: string | URL | Request) => {
+      const url = String(input);
+      calls.push(url);
+      if (url === WAKE) {
+        awake = true;
+        return Promise.resolve(jsonResponse(200, {}));
+      }
+      if (!awake) return Promise.reject(new TypeError("Failed to fetch"));
+      if (url.endsWith("/health")) {
+        return Promise.resolve(
+          jsonResponse(200, { latestLedger: 1, lag: 0, gap: null }),
+        );
+      }
+      return Promise.resolve(jsonResponse(200, { challenges: [] }));
+    }) as unknown as typeof fetch;
+    const client = new BackendClient(BACKEND, fetchFn, {
+      wakeUrl: null,
+      sleepFn: noSleep,
+      wakePollMs: 1,
+    });
+
+    await expect(client.openChallenges()).resolves.toEqual([]);
+    expect(calls.filter((url) => url === WAKE)).toHaveLength(1);
+  });
+
+  it("empty-string wakeUrl disables wake-and-retry explicitly", async () => {
+    const fetchFn = vi.fn(() =>
+      Promise.resolve(sleepingResponse()),
+    ) as unknown as typeof fetch;
+    const client = new BackendClient(BACKEND, fetchFn, {
+      wakeUrl: "",
+      sleepFn: noSleep,
+    });
+
+    const error = await client.openChallenges().catch((cause) => cause);
+    expect(error).toBeInstanceOf(BackendError);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
   it("times out clearly when rejection-path health never answers", async () => {
     const fetchFn = vi.fn((input: string | URL | Request) => {
       const url = String(input);

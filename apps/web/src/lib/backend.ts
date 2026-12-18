@@ -120,8 +120,12 @@ export interface OpenChallengesQuery {
 export interface BackendClientOptions {
   /**
    * Wake endpoint for a sleeping free-tier backend. Undefined
-   * derives it from the backend host (SnapDeploy containers
-   * only); null disables wake-and-retry entirely.
+   * or null derives it from the backend host (SnapDeploy
+   * containers only) — null is what config passes when
+   * NEXT_PUBLIC_BACKEND_WAKE_URL is unset, so it must not
+   * disable waking. A non-empty string overrides the
+   * derivation; an empty string disables wake-and-retry
+   * entirely.
    */
   wakeUrl?: string | null;
   /** Total time to wait for the backend to wake. Default 120s. */
@@ -198,10 +202,15 @@ export class BackendClient {
   ) {
     this.baseUrl = baseUrl?.replace(/\/$/, "") ?? null;
     this.fetchFn = fetchFn;
+    // Null means "not configured" (config.backendWakeUrl is
+    // null when the env var is unset), so derive like
+    // undefined; only an explicit empty string disables.
     this.wakeUrl =
-      options.wakeUrl === undefined
+      options.wakeUrl == null
         ? deriveWakeUrl(this.baseUrl)
-        : options.wakeUrl;
+        : options.wakeUrl.trim() === ""
+          ? null
+          : options.wakeUrl;
     this.wakeTimeoutMs = options.wakeTimeoutMs ?? 120_000;
     this.wakePollMs = options.wakePollMs ?? 2_000;
     this.sleepFn =
