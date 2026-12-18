@@ -137,7 +137,12 @@ export interface BackendClientOptions {
  * idle. A sleeping SnapDeploy container answers API fetches with
  * a 503 "Container is Sleeping" HTML page, and the fetch itself
  * does not wake it — only a POST to SnapDeploy's wake endpoint
- * does (the sleeping page's own script does exactly that).
+ * does (the sleeping page's own script does exactly that). That
+ * sleeping response carries no Access-Control-Allow-Origin
+ * header, so cross-origin the browser fetch rejects with a
+ * TypeError instead of resolving with the 503 — a rejection
+ * against a wakeable host is therefore also treated as
+ * "sleeping" (verified live 2026-12-18).
  * Derive that endpoint from the container host:
  *   checkersmate-backend-2604d.containers.snapdeploy.app
  *     -> https://snapdeploy.dev/api/public/wake/checkersmate-backend-2604d
@@ -280,25 +285,55 @@ export class BackendClient {
     return waking;
   }
 
+  private async wakeAndRetry<T>(
+    path: string,
+    init?: { method?: string; body?: unknown },
+  ): Promise<{ response: Response; body: (T & { error?: string; message?: string }) | null }> {
+    this.onWakingChange?.(true);
+    try {
+      await this.wake();
+    } finally {
+      this.onWakingChange?.(false);
+    }
+    return this.attempt<T>(path, init);
+  }
+
   private async request<T>(
     path: string,
     init?: { method?: string; body?: unknown },
   ): Promise<T> {
     if (this.baseUrl === null) throw new BackendNotConfiguredError();
-    let { response, body } = await this.attempt<T>(path, init);
+    let result: {
+      response: Response;
+      body: (T & { error?: string; message?: string }) | null;
+    };
+    try {
+      result = await this.attempt<T>(path, init);
+    } catch (error) {
+      // The sleeping container's 503 has no CORS header, so the
+      // browser rejects the fetch instead of resolving with it.
+      // Against a wakeable host that rejection means "sleeping":
+      // wake and retry once. A genuine network failure takes the
+      // same path and ends in the waking-timeout error. Hosts
+      // with no wake endpoint propagate the rejection unchanged.
+      if (
+        error instanceof BackendError &&
+        error.code === "backend_unreachable" &&
+        this.wakeUrl !== null
+      ) {
+        result = await this.wakeAndRetry<T>(path, init);
+      } else {
+        throw error;
+      }
+    }
+    let { response, body } = result;
     // 503 with no JSON body is the sleeping container, not the
     // API. Wake it and retry the original request once — safe
     // even for POSTs, because a sleeping container never saw
     // the first attempt. A 503 from the API itself carries a
     // JSON error body and is not retried.
     if (response.status === 503 && body === null && this.wakeUrl !== null) {
-      this.onWakingChange?.(true);
-      try {
-        await this.wake();
-      } finally {
-        this.onWakingChange?.(false);
-      }
-      ({ response, body } = await this.attempt<T>(path, init));
+      ({ response, body } = await this.wakeAndRetry<T>(path, init));
     }
     if (!response.ok) {
       throw new BackendError(

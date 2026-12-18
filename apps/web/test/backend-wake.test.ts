@@ -183,4 +183,97 @@ describe("wake-and-retry", () => {
 
     await expect(client.openChallenges()).resolves.toEqual([]);
   });
+
+  // Live failure 2026-12-18: the sleeping 503 has no CORS
+  // header, so the browser fetch rejects with a TypeError
+  // instead of resolving — the wake must trigger on rejection.
+  it("wakes when the fetch rejects, health rejects while asleep, then retries", async () => {
+    const calls: string[] = [];
+    let openCalls = 0;
+    let healthCalls = 0;
+    const fetchFn = vi.fn((input: string | URL | Request) => {
+      const url = String(input);
+      calls.push(url);
+      if (url === WAKE) return Promise.resolve(jsonResponse(200, {}));
+      if (url === `${BACKEND}/health`) {
+        healthCalls += 1;
+        return healthCalls < 3
+          ? Promise.reject(new TypeError("Failed to fetch"))
+          : Promise.resolve(
+              jsonResponse(200, { latestLedger: 1, lag: 0, gap: null }),
+            );
+      }
+      openCalls += 1;
+      return openCalls === 1
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : Promise.resolve(jsonResponse(200, { challenges: [] }));
+    }) as unknown as typeof fetch;
+    const client = new BackendClient(BACKEND, fetchFn, {
+      sleepFn: noSleep,
+      wakePollMs: 1,
+    });
+    const wakingStates: boolean[] = [];
+    client.onWakingChange = (waking) => wakingStates.push(waking);
+
+    await expect(client.openChallenges()).resolves.toEqual([]);
+    expect(calls.filter((url) => url === WAKE)).toHaveLength(1);
+    expect(healthCalls).toBe(3);
+    expect(openCalls).toBe(2);
+    expect(wakingStates).toEqual([true, false]);
+  });
+
+  it("still polls health when the wake POST itself rejects", async () => {
+    let awake = false;
+    const fetchFn = vi.fn((input: string | URL | Request) => {
+      const url = String(input);
+      if (url === WAKE) {
+        awake = true;
+        return Promise.reject(new TypeError("Failed to fetch"));
+      }
+      if (!awake) return Promise.reject(new TypeError("Failed to fetch"));
+      if (url.endsWith("/health")) {
+        return Promise.resolve(
+          jsonResponse(200, { latestLedger: 1, lag: 0, gap: null }),
+        );
+      }
+      return Promise.resolve(jsonResponse(200, { challenges: [] }));
+    }) as unknown as typeof fetch;
+    const client = new BackendClient(BACKEND, fetchFn, {
+      sleepFn: noSleep,
+      wakePollMs: 1,
+    });
+
+    await expect(client.openChallenges()).resolves.toEqual([]);
+  });
+
+  it("does not wake on rejection from a non-SnapDeploy backend", async () => {
+    const fetchFn = vi.fn(() =>
+      Promise.reject(new TypeError("Failed to fetch")),
+    ) as unknown as typeof fetch;
+    const client = new BackendClient("http://localhost:3000", fetchFn, {
+      sleepFn: noSleep,
+    });
+
+    const error = await client.openChallenges().catch((cause) => cause);
+    expect(error).toBeInstanceOf(BackendError);
+    expect((error as BackendError).code).toBe("backend_unreachable");
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("times out clearly when rejection-path health never answers", async () => {
+    const fetchFn = vi.fn((input: string | URL | Request) => {
+      const url = String(input);
+      if (url === WAKE) return Promise.resolve(jsonResponse(200, {}));
+      return Promise.reject(new TypeError("Failed to fetch"));
+    }) as unknown as typeof fetch;
+    const client = new BackendClient(BACKEND, fetchFn, {
+      sleepFn: noSleep,
+      wakePollMs: 1,
+      wakeTimeoutMs: 5,
+    });
+
+    const error = await client.openChallenges().catch((cause) => cause);
+    expect(error).toBeInstanceOf(BackendError);
+    expect((error as BackendError).code).toBe("backend_waking_timeout");
+  });
 });
